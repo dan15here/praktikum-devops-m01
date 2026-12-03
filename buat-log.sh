@@ -5,7 +5,7 @@ IPS=(10.10.0.11 10.10.0.12 10.10.0.13 172.16.4.7 192.168.5.20)
 PATHS=(/ /health /api/orders /api/users /static/app.js)
 CODES=(200 200 200 200 201 301 404 404 500 502)
 : > "$OUT"
-for i in $(seq 1 500); do
+for _ in $(seq 1 500); do
   ts=$(date -d "$((RANDOM % 1440)) minutes ago" '+%d/%b/%Y:%H:%M:%S +0700')
   ip=${IPS[$((RANDOM % ${#IPS[@]}))]}
   p=${PATHS[$((RANDOM % ${#PATHS[@]}))]}
