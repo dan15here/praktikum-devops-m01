@@ -1,0 +1,39 @@
+# Workflow CI App Sentra (Muhammad Danish - 4332511020)
+# Menjalankan pipeline lokal ci.sh secara berurutan di runner GitHub Actions
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Ambil source code repository
+        uses: actions/checkout@v7
+
+      - name: Siapkan environment Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Jalankan stage lint dan unit test
+        run: ./ci.sh lint test
+
+  build-smoke:
+    needs: lint-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Ambil source code repository
+        uses: actions/checkout@v7
+
+      - name: Jalankan stage build image dan smoke test
+        run: ./ci.sh build smoke
