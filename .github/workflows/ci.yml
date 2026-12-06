@@ -1,28 +1,44 @@
-# Workflow CI App Sentra (Muhammad Danish - 4332511020)
-# Menjalankan pipeline lokal ci.sh secara berurutan di runner GitHub Actions
+# Workflow CI/CD App Sentra - Minggu 10 (Muhammad Danish - 4332511020)
+# Matrix Python 3.11 & 3.12 + pip cache dependency
 name: CI
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
     steps:
       - name: Ambil source code repository
         uses: actions/checkout@v7
 
-      - name: Siapkan environment Python 3.11
+      - name: Siapkan environment Python ${{ matrix.python-version }}
         uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
 
       - name: Jalankan stage lint dan unit test
         run: ./ci.sh lint test
