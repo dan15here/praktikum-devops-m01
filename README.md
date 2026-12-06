@@ -103,3 +103,4 @@ Detail lengkap benchmark tiga basis image (`python:3.11`, `python:3.11-slim`, `p
 - **Minggu 3:** Pengelolaan repositori Git dan *Git hooks*.
 - **Minggu 5 (JS-DVO-05):** Instalasi Docker Engine tanpa `sudo`, pembuktian isolasi *namespace*, batas memori *cgroup v2* (`exit code 137`), bedah lapisan image (`overlayfs`), kontainerisasi aplikasi Sentra tanpa `Dockerfile`, persistensi *volume*, *user-defined network*, serta penyelesaian Challenge [`CHALLENGEM05.md`](./CHALLENGEM05.md).
 Pipeline dikelola dengan GitHub Actions.
+Uji paths-ignore PR.
