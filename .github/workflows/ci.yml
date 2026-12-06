@@ -1,15 +1,23 @@
-# Workflow CI App Sentra (Muhammad Danish - 4332511020)
-# Menjalankan pipeline lokal ci.sh secara berurutan di runner GitHub Actions
+# Workflow CI/CD App Sentra - Minggu 10 (Muhammad Danish - 4332511020)
+# Trigger push main/tag semver, PR ke main, manual dispatch, paths-ignore & concurrency
 name: CI
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint-test:
