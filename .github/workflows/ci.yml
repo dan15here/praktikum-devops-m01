@@ -1,5 +1,5 @@
 # Workflow CI/CD App Sentra - Minggu 10 (Muhammad Danish - 4332511020)
-# Matrix Python 3.11 & 3.12 + pip cache dependency
+# Matrix Python 3.11 & 3.12 + cache pip + publikasi image lolos smoke test ke Docker Hub
 name: CI
 
 on:
@@ -43,13 +43,42 @@ jobs:
       - name: Jalankan stage lint dan unit test
         run: ./ci.sh lint test
 
-  build-smoke:
+  image:
     needs: lint-test
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Ambil source code repository
         uses: actions/checkout@v7
 
-      - name: Jalankan stage build image dan smoke test
+      - name: Bangun image dan jalankan smoke test
         run: ./ci.sh build smoke
+
+      - name: Hasilkan metadata dan tag image otomatis
+        id: meta
+        if: github.event_name == 'push'
+        uses: docker/metadata-action@v6
+        with:
+          images: docker.io/${{ vars.DOCKERHUB_USERNAME }}/sentra
+          tags: |
+            type=sha,format=short,prefix=sha-
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+
+      - name: Autentikasi ke Docker Hub
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Publikasikan image yang lulus smoke test ke registry
+        if: github.event_name == 'push'
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          LOKAL="sentra:$(git rev-parse --short HEAD)"
+          for t in $TAGS; do
+            docker tag "$LOKAL" "$t"
+            docker push "$t"
+          done
