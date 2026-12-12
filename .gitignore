@@ -7,3 +7,8 @@ app.log
 ringkasan-log.txt
 healthwatch.log
 laporan-test.xml
+
+htmlcov/
+.coverage
+coverage.xml
+laporan-integrasi.xml

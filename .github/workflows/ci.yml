@@ -1,5 +1,3 @@
-# Workflow CI/CD App Sentra - Minggu 10 (Muhammad Danish - 4332511020)
-# Matrix Python 3.11 & 3.12 + cache pip + Docker Hub + artifact JUnit XML & job summary
 name: CI
 
 on:
@@ -28,10 +26,10 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12"]
     steps:
-      - name: Ambil source code repository
+      - name: Checkout repositori
         uses: actions/checkout@v7
 
-      - name: Siapkan environment Python ${{ matrix.python-version }}
+      - name: Siapkan runtime Python ${{ matrix.python-version }}
         uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
@@ -40,29 +38,59 @@ jobs:
             requirements.txt
             requirements-dev.txt
 
-      - name: Jalankan stage lint dan unit test
+      - name: Jalankan lint dan unit test dengan coverage
         run: ./ci.sh lint test
 
-      - name: Unggah laporan hasil unit test
+      - name: Unggah laporan unit test dan coverage
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: laporan-test-py${{ matrix.python-version }}
-          path: laporan-test.xml
+          path: |
+            laporan-test.xml
+            coverage.xml
+          retention-days: 7
+
+  integration:
+    needs: lint-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repositori
+        uses: actions/checkout@v7
+
+      - name: Siapkan runtime Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Jalankan integration test terhadap Redis
+        run: ./ci.sh integration
+
+      - name: Unggah laporan integration test
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: laporan-integrasi
+          path: laporan-integrasi.xml
           retention-days: 7
 
   image:
-    needs: lint-test
+    needs: [lint-test, integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Ambil source code repository
+      - name: Checkout repositori
         uses: actions/checkout@v7
 
-      - name: Bangun image dan jalankan smoke test
+      - name: Build Docker image dan smoke test
         run: ./ci.sh build smoke
 
-      - name: Hasilkan metadata dan tag image otomatis
+      - name: Tentukan metadata tag image
         id: meta
         if: github.event_name == 'push'
         uses: docker/metadata-action@v6
@@ -73,14 +101,14 @@ jobs:
             type=ref,event=branch
             type=semver,pattern={{version}}
 
-      - name: Autentikasi ke Docker Hub
+      - name: Login ke Docker Hub
         if: github.event_name == 'push'
         uses: docker/login-action@v4
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Publikasikan image yang lulus smoke test ke registry
+      - name: Push image yang lolos smoke test
         if: github.event_name == 'push'
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
@@ -92,21 +120,22 @@ jobs:
           done
 
   ringkasan:
-    needs: [lint-test, image]
+    needs: [lint-test, integration, image]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Unduh seluruh artifact laporan test
+      - name: Unduh seluruh laporan test dan coverage
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
-          pattern: laporan-test-*
+          pattern: laporan-*
           path: laporan
 
-      - name: Susun tabel ringkasan pada halaman run
+      - name: Tulis ringkasan pipeline dan coverage pada halaman run
         env:
           HASIL_TEST: ${{ needs.lint-test.result }}
+          HASIL_INTEGRASI: ${{ needs.integration.result }}
           HASIL_IMAGE: ${{ needs.image.result }}
         run: |
           {
@@ -117,11 +146,12 @@ jobs:
             echo "| Job | Hasil |"
             echo "|---|---|"
             echo "| lint-test | $HASIL_TEST |"
+            echo "| integration | $HASIL_INTEGRASI |"
             echo "| image | $HASIL_IMAGE |"
             echo ""
             python3 - laporan <<'PY'
           import glob, sys, xml.etree.ElementTree as ET
-          berkas = sorted(glob.glob(sys.argv[1] + "/*/*.xml"))
+          berkas = sorted(glob.glob(sys.argv[1] + "/*/laporan-*.xml"))
           if not berkas:
               print("_Tidak ada laporan test._")
           else:
@@ -134,6 +164,16 @@ jobs:
                   print(f"| {f.split('/')[-2]} | {s.get('tests')} | "
                         f"{s.get('failures')} | {s.get('errors')} | "
                         f"{s.get('skipped')} |")
+          cov = sorted(glob.glob(sys.argv[1] + "/*/coverage.xml"))
+          if cov:
+              print("\n| Coverage | Baris | Branch |")
+              print("|---|---:|---:|")
+              for f in cov:
+                  root = ET.parse(f).getroot()
+                  baris = float(root.get("line-rate")) * 100
+                  cabang = float(root.get("branch-rate")) * 100
+                  nama = f.split("/")[-2]
+                  print(f"| {nama} | {baris:.1f}% | {cabang:.1f}% |")
           PY
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -146,13 +186,13 @@ jobs:
     env:
       REPO: docker.io/${{ vars.DOCKERHUB_USERNAME }}/sentra
     steps:
-      - name: Autentikasi ke Docker Hub
+      - name: Login ke Docker Hub
         uses: docker/login-action@v4
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Promosikan image ke tag staging tanpa build ulang
+      - name: Promosikan image ke staging tanpa build ulang
         run: |
           SUMBER="$REPO:sha-${GITHUB_SHA::7}"
           docker buildx imagetools create -t "$REPO:staging" "$SUMBER"
